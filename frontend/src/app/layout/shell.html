@@ -1,0 +1,22 @@
+<div class="shell">
+  <aside>
+    <a routerLink="/" class="brand">HMS</a>
+    <nav aria-label="Main">
+      @for (item of nav(); track item.path) {
+        <a [routerLink]="item.path" routerLinkActive="active">
+          <i [class]="item.icon"></i> {{ item.label }}
+        </a>
+      }
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header>
+      <span class="branch"><i class="pi pi-building"></i> {{ auth.activeBranch()?.name }}</span>
+      <span class="spacer"></span>
+      <span>{{ auth.user()?.fullName }} <small>({{ auth.user()?.roles?.join(', ') }})</small></span>
+      <p-button label="Sign out" icon="pi pi-sign-out" [text]="true" (onClick)="auth.logout()" />
+    </header>
+    <main><router-outlet /></main>
+  </div>
+</div>
