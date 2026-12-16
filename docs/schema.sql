@@ -275,6 +275,8 @@ CREATE TABLE ipd.Admission (
 );
 CREATE INDEX IX_Admission_Patient ON ipd.Admission (PatientId, RequestedAt DESC);
 CREATE INDEX IX_Admission_Active  ON ipd.Admission (BranchId, Status) WHERE Status IN ('Requested','Admitted');
+-- A patient has at most one open admission at a time
+CREATE UNIQUE INDEX UX_Admission_OpenPatient ON ipd.Admission (PatientId) WHERE Status IN ('Requested','Admitted');
 
 CREATE TABLE ipd.BedAssignment (
     Id          bigint IDENTITY PRIMARY KEY,

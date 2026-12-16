@@ -42,13 +42,13 @@ Get one thin slice working from the browser to the database before building any 
 
 ## Phase 2: Clinical flow (week 2)
 Build in this order; each step depends on the previous one.
-- [ ] **Staff and doctors.** Admin screens plus doctor schedules.
-- [ ] **Appointments.**
+- [x] **Staff and doctors.** Admin screens plus doctor schedules.
+- [x] **Appointments.**
   - The unique index is the real guard. Catch the duplicate-key error and return 409.
   - Add slot generation from the schedule, plus reschedule and cancel.
   - Add the daily queue per doctor.
-- [ ] **Consultation and prescription.** Medicine catalog, plus the doctor's screen for vitals, diagnosis and prescriptions.
-- [ ] **IPD.**
+- [x] **Consultation and prescription.** Medicine catalog, plus the doctor's screen for vitals, diagnosis and prescriptions.
+- [x] **IPD.** (done: wards and beds, the admission state machine with transfer, the polling bed board, ward setup, admission requests and discharge)
   - Wards and beds.
   - Admission state machine (`Requested -> Admitted -> Discharged`) with transfer, using the two open-assignment unique indexes.
   - Occupancy board, polling every 5 seconds. Use SignalR later only if there is time.
