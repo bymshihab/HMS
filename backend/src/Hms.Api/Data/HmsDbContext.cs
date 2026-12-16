@@ -1,11 +1,14 @@
 using System.Text.Json;
+using Hms.Api.Billing;
 using Hms.Api.Common;
 using Hms.Api.Core;
+using Hms.Api.Ipd;
 using Hms.Api.Opd;
 using Hms.Api.Patients;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Hms.Api.Data;
 
@@ -23,6 +26,11 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Medicine> Medicines => Set<Medicine>();
     public DbSet<Consultation> Consultations => Set<Consultation>();
+    public DbSet<Service> Services => Set<Service>();
+    public DbSet<Ward> Wards => Set<Ward>();
+    public DbSet<Bed> Beds => Set<Bed>();
+    public DbSet<Admission> Admissions => Set<Admission>();
+    public DbSet<BedAssignment> BedAssignments => Set<BedAssignment>();
     public DbSet<Patient> Patients => Set<Patient>();
 
     // Read by the query filters; EF re-evaluates it per context instance.
@@ -178,6 +186,68 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
             });
         });
 
+        b.Entity<Service>(e =>
+        {
+            e.ToTable("Service", "billing", t => t.HasCheckConstraint("CK_Service_Price", "[Price] >= 0"));
+            e.Property(x => x.Code).HasMaxLength(20).IsUnicode(false);
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.Price).HasPrecision(18, 2);
+        });
+
+        b.Entity<Ward>(e =>
+        {
+            e.ToTable("Ward", "ipd");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.WardType).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+            e.HasIndex(x => new { x.BranchId, x.Name }).IsUnique();
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
+        });
+
+        b.Entity<Bed>(e =>
+        {
+            e.ToTable("Bed", "ipd");
+            e.Property(x => x.BedNo).HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(15).IsUnicode(false);
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasIndex(x => new { x.WardId, x.BedNo }).IsUnique();
+            e.HasOne<Ward>().WithMany().HasForeignKey(x => x.WardId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Service>().WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
+        });
+
+        b.Entity<Admission>(e =>
+        {
+            e.ToTable("Admission", "ipd", t => t.HasCheckConstraint("CK_Admission_Dates", "[DischargedAt] IS NULL OR [AdmittedAt] IS NOT NULL"));
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12).IsUnicode(false);
+            e.Property(x => x.RequestedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.Property(x => x.AdmissionReason).HasMaxLength(500);
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.Ignore(x => x.CurrentAssignment);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Doctor>().WithMany().HasForeignKey(x => x.AdmittingDoctorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Assignments).WithOne(a => a.Admission).HasForeignKey(a => a.AdmissionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.PatientId, x.RequestedAt }).IsDescending(false, true);
+            e.HasIndex(x => new { x.BranchId, x.Status }).HasFilter("[Status] IN ('Requested','Admitted')").HasDatabaseName("IX_Admission_Active");
+            // A patient is in at most one open admission (requested or admitted) at a time.
+            e.HasIndex(x => x.PatientId).IsUnique().HasFilter("[Status] IN ('Requested','Admitted')").HasDatabaseName("UX_Admission_OpenPatient");
+            e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
+        });
+
+        b.Entity<BedAssignment>(e =>
+        {
+            e.ToTable("BedAssignment", "ipd", t => t.HasCheckConstraint("CK_BedAssignment", "[ToAt] IS NULL OR [ToAt] > [FromAt]"));
+            e.HasOne(x => x.Bed).WithMany().HasForeignKey(x => x.BedId).OnDelete(DeleteBehavior.Restrict);
+            // One open assignment per bed, and one per admission: the database refuses double occupancy.
+            e.HasIndex(x => x.BedId).IsUnique().HasFilter("[ToAt] IS NULL").HasDatabaseName("UX_BedAssignment_OpenBed");
+            e.HasIndex(x => x.AdmissionId).IsUnique().HasFilter("[ToAt] IS NULL").HasDatabaseName("UX_BedAssignment_OpenAdmission");
+            e.HasQueryFilter(x => VisibleBranchIds.Contains(x.Bed.BranchId));
+        });
+
         b.Entity<UserBranch>(e =>
         {
             e.ToTable("UserBranch", "core");
@@ -256,6 +326,24 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
                 a.Property(x => x.Severity).HasConversion<string>().HasMaxLength(10).IsUnicode(false);
             });
         });
+        MarkInstantsAsUtc(b);
+    }
+
+    private static readonly ValueConverter<DateTime, DateTime> UtcKind =
+        new(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    /// <summary>
+    /// Instants are stored as UTC and must be read back as UTC so the JSON carries a "Z". Appointment times are
+    /// hospital wall-clock times without an offset, so they are the one exception.
+    /// </summary>
+    private static void MarkInstantsAsUtc(ModelBuilder b)
+    {
+        foreach (var property in b.Model.GetEntityTypes().SelectMany(t => t.GetProperties())
+                     .Where(p => p.ClrType == typeof(DateTime) || p.ClrType == typeof(DateTime?)))
+        {
+            var wallClock = property.DeclaringType.ClrType == typeof(Appointment) && property.Name is "StartAt" or "EndAt";
+            if (!wallClock) property.SetValueConverter(UtcKind);
+        }
     }
 
     /// <summary>Adds an audit row for the current user. The caller saves.</summary>

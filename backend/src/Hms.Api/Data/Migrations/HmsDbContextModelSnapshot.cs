@@ -26,6 +26,49 @@ namespace Hms.Api.Data.Migrations
             modelBuilder.HasSequence("MrnSeq", "patient")
                 .StartsAt(100001L);
 
+            modelBuilder.Entity("Hms.Api.Billing.Service", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Service", "billing", t =>
+                        {
+                            t.HasCheckConstraint("CK_Service_Price", "[Price] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Hms.Api.Core.AppRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -423,6 +466,196 @@ namespace Hms.Api.Data.Migrations
                     b.HasIndex("BranchId");
 
                     b.ToTable("UserBranch", "core");
+                });
+
+            modelBuilder.Entity("Hms.Api.Ipd.Admission", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AdmissionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("AdmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("AdmittingDoctorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DischargeSummary")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("DischargedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("PatientId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdmittingDoctorId");
+
+                    b.HasIndex("PatientId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Admission_OpenPatient")
+                        .HasFilter("[Status] IN ('Requested','Admitted')");
+
+                    b.HasIndex("BranchId", "Status")
+                        .HasDatabaseName("IX_Admission_Active")
+                        .HasFilter("[Status] IN ('Requested','Admitted')");
+
+                    b.HasIndex("PatientId", "RequestedAt")
+                        .IsDescending(false, true);
+
+                    b.ToTable("Admission", "ipd", t =>
+                        {
+                            t.HasCheckConstraint("CK_Admission_Dates", "[DischargedAt] IS NULL OR [AdmittedAt] IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Hms.Api.Ipd.Bed", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BedNo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("ServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<int>("WardId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.HasIndex("WardId", "BedNo")
+                        .IsUnique();
+
+                    b.ToTable("Bed", "ipd");
+                });
+
+            modelBuilder.Entity("Hms.Api.Ipd.BedAssignment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AdmissionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("BedId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FromAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ToAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdmissionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_BedAssignment_OpenAdmission")
+                        .HasFilter("[ToAt] IS NULL");
+
+                    b.HasIndex("BedId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_BedAssignment_OpenBed")
+                        .HasFilter("[ToAt] IS NULL");
+
+                    b.ToTable("BedAssignment", "ipd", t =>
+                        {
+                            t.HasCheckConstraint("CK_BedAssignment", "[ToAt] IS NULL OR [ToAt] > [FromAt]");
+                        });
+                });
+
+            modelBuilder.Entity("Hms.Api.Ipd.Ward", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("WardType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Ward", "ipd");
                 });
 
             modelBuilder.Entity("Hms.Api.Opd.Appointment", b =>
@@ -957,6 +1190,76 @@ namespace Hms.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Hms.Api.Ipd.Admission", b =>
+                {
+                    b.HasOne("Hms.Api.Core.Doctor", null)
+                        .WithMany()
+                        .HasForeignKey("AdmittingDoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Core.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Patients.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hms.Api.Ipd.Bed", b =>
+                {
+                    b.HasOne("Hms.Api.Core.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Billing.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Ipd.Ward", null)
+                        .WithMany()
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hms.Api.Ipd.BedAssignment", b =>
+                {
+                    b.HasOne("Hms.Api.Ipd.Admission", "Admission")
+                        .WithMany("Assignments")
+                        .HasForeignKey("AdmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Ipd.Bed", "Bed")
+                        .WithMany()
+                        .HasForeignKey("BedId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Admission");
+
+                    b.Navigation("Bed");
+                });
+
+            modelBuilder.Entity("Hms.Api.Ipd.Ward", b =>
+                {
+                    b.HasOne("Hms.Api.Core.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hms.Api.Opd.Appointment", b =>
                 {
                     b.HasOne("Hms.Api.Core.Branch", null)
@@ -1240,6 +1543,11 @@ namespace Hms.Api.Data.Migrations
             modelBuilder.Entity("Hms.Api.Core.Staff", b =>
                 {
                     b.Navigation("Doctor");
+                });
+
+            modelBuilder.Entity("Hms.Api.Ipd.Admission", b =>
+                {
+                    b.Navigation("Assignments");
                 });
 #pragma warning restore 612, 618
         }

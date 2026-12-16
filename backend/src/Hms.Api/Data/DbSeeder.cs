@@ -1,3 +1,4 @@
+using Hms.Api.Billing;
 using Hms.Api.Common;
 using Hms.Api.Core;
 using Hms.Api.Opd;
@@ -24,6 +25,16 @@ public static class DbSeeder
         {
             main = new Branch { Code = "MAIN", Name = "Main Hospital" };
             db.Branches.Add(main);
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.Services.AnyAsync())
+        {
+            db.Services.AddRange(
+                new Service { Code = "CONS-GEN", Name = "General Consultation", Category = ServiceCategory.Consultation, Price = 50m },
+                new Service { Code = "BED-GEN", Name = "General Ward Bed (per day)", Category = ServiceCategory.Bed, Price = 80m },
+                new Service { Code = "BED-PVT", Name = "Private Room (per day)", Category = ServiceCategory.Bed, Price = 200m },
+                new Service { Code = "BED-ICU", Name = "ICU Bed (per day)", Category = ServiceCategory.Bed, Price = 600m });
             await db.SaveChangesAsync();
         }
 

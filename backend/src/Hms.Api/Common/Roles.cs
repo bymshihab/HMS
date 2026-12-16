@@ -18,5 +18,9 @@ public static class Roles
     public const string Scheduling = Admin + "," + Receptionist;
     // Roles that may read clinical records and the medicine catalog.
     public const string ClinicalRead = Admin + "," + Doctor + "," + Nurse;
+    // Inpatient: who sees the wards, who admits, who transfers.
+    public const string IpdRead = Admin + "," + Receptionist + "," + Doctor + "," + Nurse;
+    public const string IpdAdmit = Admin + "," + Receptionist + "," + Nurse;
+    public const string IpdBeds = Admin + "," + Nurse;
     public const string DoctorLookup = Admin + "," + Receptionist + "," + Doctor + "," + Nurse;
 }
