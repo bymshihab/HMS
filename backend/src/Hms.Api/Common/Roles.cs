@@ -16,5 +16,7 @@ public static class Roles
     public const string PatientWrite = Admin + "," + Receptionist;
     // Roles that book or look up appointments and doctors.
     public const string Scheduling = Admin + "," + Receptionist;
+    // Roles that may read clinical records and the medicine catalog.
+    public const string ClinicalRead = Admin + "," + Doctor + "," + Nurse;
     public const string DoctorLookup = Admin + "," + Receptionist + "," + Doctor + "," + Nurse;
 }

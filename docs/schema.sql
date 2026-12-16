@@ -177,6 +177,7 @@ CREATE TABLE opd.Consultation (
     DoctorId      int          NOT NULL REFERENCES core.Doctor(Id),
     AppointmentId bigint       NULL REFERENCES opd.Appointment(Id),
     ConsultedAt   datetime2    NOT NULL DEFAULT SYSUTCDATETIME(),
+    CompletedAt   datetime2    NULL,          -- set when the doctor completes the visit; the record is then read-only
     Complaint     nvarchar(1000) NULL,
     BpSystolic    smallint     NULL,
     BpDiastolic   smallint     NULL,
@@ -210,6 +211,8 @@ CREATE TABLE opd.Prescription (
     IssuedAt       datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
     Advice         nvarchar(1000) NULL
 );
+
+CREATE UNIQUE INDEX UX_Prescription_Consultation ON opd.Prescription (ConsultationId);  -- one prescription per consultation
 
 CREATE TABLE opd.PrescriptionItem (
     Id             bigint IDENTITY PRIMARY KEY,

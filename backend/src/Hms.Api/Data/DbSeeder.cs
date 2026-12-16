@@ -1,5 +1,6 @@
 using Hms.Api.Common;
 using Hms.Api.Core;
+using Hms.Api.Opd;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,6 +27,17 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
+        if (!await db.Medicines.AnyAsync())
+        {
+            db.Medicines.AddRange(
+                M("Paracetamol", "Paracetamol", "tablet", "500mg"), M("Ibuprofen", "Ibuprofen", "tablet", "400mg"),
+                M("Amoxicillin", "Amoxicillin", "capsule", "500mg"), M("Azithromycin", "Azithromycin", "tablet", "500mg"),
+                M("Omeprazole", "Omeprazole", "capsule", "20mg"), M("Cetirizine", "Cetirizine", "tablet", "10mg"),
+                M("Metformin", "Metformin", "tablet", "500mg"), M("Amlodipine", "Amlodipine", "tablet", "5mg"),
+                M("Salbutamol", "Salbutamol", "inhaler", "100mcg"), M("ORS", "Oral rehydration salts", "sachet", null));
+            await db.SaveChangesAsync();
+        }
+
         var admin = await users.FindByEmailAsync(adminEmail);
         if (admin is null)
         {
@@ -36,6 +48,9 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
     }
+
+    private static Medicine M(string name, string generic, string form, string? strength) =>
+        new() { Name = name, GenericName = generic, Form = form, Strength = strength };
 
     private static void ThrowIfFailed(this IdentityResult r)
     {

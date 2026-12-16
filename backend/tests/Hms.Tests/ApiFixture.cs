@@ -104,6 +104,19 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         return (doctorId, email);
     }
 
+    /// <summary>Books the doctor's first Monday slot for a new patient and checks the patient in.</summary>
+    public async Task<(long AppointmentId, long PatientId)> CheckedInAppointmentAsync(int doctorId, bool checkIn = true)
+    {
+        var receptionist = await LoginAsync(await CreateUserAsync(Roles.Receptionist, await MainBranchIdAsync()));
+        var patientId = await RegisterPatientAsync();
+        var response = await receptionist.PostAsJsonAsync("/api/appointments", new BookAppointmentRequest(
+            patientId, doctorId, NextMonday().ToDateTime(new TimeOnly(9, 0)), "Chest pain"), Json);
+        response.EnsureSuccessStatusCode();
+        var id = (await response.Content.ReadFromJsonAsync<AppointmentDto>(Json))!.Id;
+        if (checkIn) (await receptionist.PostAsync($"/api/appointments/{id}/check-in", null)).EnsureSuccessStatusCode();
+        return (id, patientId);
+    }
+
     public async Task<long> RegisterPatientAsync()
     {
         var receptionist = await LoginAsync(await CreateUserAsync(Roles.Receptionist, await MainBranchIdAsync()));

@@ -21,6 +21,8 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
     public DbSet<Doctor> Doctors => Set<Doctor>();
     public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<Medicine> Medicines => Set<Medicine>();
+    public DbSet<Consultation> Consultations => Set<Consultation>();
     public DbSet<Patient> Patients => Set<Patient>();
 
     // Read by the query filters; EF re-evaluates it per context instance.
@@ -123,6 +125,57 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
             e.HasIndex(x => new { x.BranchId, x.DoctorId, x.StartAt });
             e.HasIndex(x => new { x.PatientId, x.StartAt }).IsDescending(false, true);
             e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
+        });
+
+        b.Entity<Medicine>(e =>
+        {
+            e.ToTable("Medicine", "opd");
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.GenericName).HasMaxLength(150);
+            e.Property(x => x.Form).HasMaxLength(30).IsUnicode(false);
+            e.Property(x => x.Strength).HasMaxLength(30).IsUnicode(false);
+            e.HasIndex(x => new { x.Name, x.Strength, x.Form }).IsUnique();
+        });
+
+        b.Entity<Consultation>(e =>
+        {
+            e.ToTable("Consultation", "opd", t => t.HasCheckConstraint("CK_Consultation_Spo2", "[Spo2Percent] IS NULL OR [Spo2Percent] BETWEEN 0 AND 100"));
+            e.Property(x => x.ConsultedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.Property(x => x.Complaint).HasMaxLength(1000);
+            e.Property(x => x.TemperatureC).HasPrecision(4, 1);
+            e.Property(x => x.WeightKg).HasPrecision(5, 2);
+            e.Property(x => x.HeightCm).HasPrecision(5, 1);
+            e.Property(x => x.Diagnosis).HasMaxLength(1000);
+            e.Property(x => x.IcdCode).HasMaxLength(10).IsUnicode(false);
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.Ignore(x => x.IsCompleted);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Doctor>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.AppointmentId).IsUnique().HasFilter("[AppointmentId] IS NOT NULL").HasDatabaseName("UX_Consultation_Appointment");
+            e.HasIndex(x => new { x.PatientId, x.ConsultedAt }).IsDescending(false, true);
+            e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
+
+            // One prescription per consultation, reached only through it.
+            e.OwnsOne(x => x.Prescription, rx =>
+            {
+                rx.ToTable("Prescription", "opd");
+                rx.WithOwner().HasForeignKey("ConsultationId");
+                rx.HasKey(x => x.Id);
+                rx.HasIndex("ConsultationId").IsUnique();
+                rx.Property(x => x.IssuedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+                rx.Property(x => x.Advice).HasMaxLength(1000);
+                rx.OwnsMany(x => x.Items, item =>
+                {
+                    item.ToTable("PrescriptionItem", "opd", t => t.HasCheckConstraint("CK_PrescriptionItem_Days", "[DurationDays] > 0"));
+                    item.WithOwner().HasForeignKey("PrescriptionId");
+                    item.Property(x => x.Dosage).HasMaxLength(50);
+                    item.Property(x => x.Frequency).HasMaxLength(50);
+                    item.Property(x => x.Instructions).HasMaxLength(200);
+                    item.HasOne<Medicine>().WithMany().HasForeignKey(x => x.MedicineId).OnDelete(DeleteBehavior.Restrict);
+                });
+            });
         });
 
         b.Entity<UserBranch>(e =>

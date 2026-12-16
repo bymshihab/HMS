@@ -502,6 +502,103 @@ namespace Hms.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hms.Api.Opd.Consultation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("AppointmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<short?>("BpDiastolic")
+                        .HasColumnType("smallint");
+
+                    b.Property<short?>("BpSystolic")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Complaint")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ConsultedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Diagnosis")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("DoctorId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("HeightCm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<string>("IcdCode")
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("PatientId")
+                        .HasColumnType("bigint");
+
+                    b.Property<short?>("PulseBpm")
+                        .HasColumnType("smallint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte?>("Spo2Percent")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal?>("TemperatureC")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Consultation_Appointment")
+                        .HasFilter("[AppointmentId] IS NOT NULL");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("DoctorId");
+
+                    b.HasIndex("PatientId", "ConsultedAt")
+                        .IsDescending(false, true);
+
+                    b.ToTable("Consultation", "opd", t =>
+                        {
+                            t.HasCheckConstraint("CK_Consultation_Spo2", "[Spo2Percent] IS NULL OR [Spo2Percent] BETWEEN 0 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("Hms.Api.Opd.DoctorSchedule", b =>
                 {
                     b.Property<int>("Id")
@@ -543,6 +640,45 @@ namespace Hms.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_Schedule_Time", "[EndTime] > [StartTime]");
                         });
+                });
+
+            modelBuilder.Entity("Hms.Api.Opd.Medicine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Form")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("GenericName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Strength")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name", "Strength", "Form")
+                        .IsUnique()
+                        .HasFilter("[Strength] IS NOT NULL AND [Form] IS NOT NULL");
+
+                    b.ToTable("Medicine", "opd");
                 });
 
             modelBuilder.Entity("Hms.Api.Patients.Patient", b =>
@@ -840,6 +976,117 @@ namespace Hms.Api.Data.Migrations
                         .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Hms.Api.Opd.Consultation", b =>
+                {
+                    b.HasOne("Hms.Api.Opd.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hms.Api.Core.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Core.Doctor", null)
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Patients.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Hms.Api.Opd.Prescription", "Prescription", b1 =>
+                        {
+                            b1.Property<long>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("bigint");
+
+                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<long>("Id"));
+
+                            b1.Property<string>("Advice")
+                                .HasMaxLength(1000)
+                                .HasColumnType("nvarchar(1000)");
+
+                            b1.Property<long>("ConsultationId")
+                                .HasColumnType("bigint");
+
+                            b1.Property<DateTime>("IssuedAt")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("datetime2")
+                                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("ConsultationId")
+                                .IsUnique();
+
+                            b1.ToTable("Prescription", "opd");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConsultationId");
+
+                            b1.OwnsMany("Hms.Api.Opd.PrescriptionItem", "Items", b2 =>
+                                {
+                                    b2.Property<long>("PrescriptionId")
+                                        .HasColumnType("bigint");
+
+                                    b2.Property<long>("Id")
+                                        .ValueGeneratedOnAdd()
+                                        .HasColumnType("bigint");
+
+                                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b2.Property<long>("Id"));
+
+                                    b2.Property<string>("Dosage")
+                                        .IsRequired()
+                                        .HasMaxLength(50)
+                                        .HasColumnType("nvarchar(50)");
+
+                                    b2.Property<short>("DurationDays")
+                                        .HasColumnType("smallint");
+
+                                    b2.Property<string>("Frequency")
+                                        .IsRequired()
+                                        .HasMaxLength(50)
+                                        .HasColumnType("nvarchar(50)");
+
+                                    b2.Property<string>("Instructions")
+                                        .HasMaxLength(200)
+                                        .HasColumnType("nvarchar(200)");
+
+                                    b2.Property<int>("MedicineId")
+                                        .HasColumnType("int");
+
+                                    b2.HasKey("PrescriptionId", "Id");
+
+                                    b2.HasIndex("MedicineId");
+
+                                    b2.ToTable("PrescriptionItem", "opd", t =>
+                                        {
+                                            t.HasCheckConstraint("CK_PrescriptionItem_Days", "[DurationDays] > 0");
+                                        });
+
+                                    b2.HasOne("Hms.Api.Opd.Medicine", null)
+                                        .WithMany()
+                                        .HasForeignKey("MedicineId")
+                                        .OnDelete(DeleteBehavior.Restrict)
+                                        .IsRequired();
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("PrescriptionId");
+                                });
+
+                            b1.Navigation("Items");
+                        });
+
+                    b.Navigation("Prescription");
                 });
 
             modelBuilder.Entity("Hms.Api.Opd.DoctorSchedule", b =>
