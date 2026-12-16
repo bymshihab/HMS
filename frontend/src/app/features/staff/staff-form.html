@@ -1,0 +1,64 @@
+<header class="page-header">
+  <h1>{{ loaded() ? loaded()!.fullName : 'Add staff' }}</h1>
+  <a routerLink="/staff">Back to staff</a>
+</header>
+
+@for (e of errors(); track e) { <p-message severity="error" [text]="e" /> }
+
+<form [formGroup]="form" (ngSubmit)="save()" class="form">
+  <fieldset>
+    <legend>Details</legend>
+    <div class="grid">
+      <label>Employee number *
+        <input pInputText formControlName="employeeNo" autocomplete="off" />
+        @if (invalid(form.controls.employeeNo)) { <small class="err">Required.</small> }
+      </label>
+      <label>Full name *
+        <input pInputText formControlName="fullName" autocomplete="off" />
+        @if (invalid(form.controls.fullName)) { <small class="err">Required.</small> }
+      </label>
+      <label>Type
+        <p-select formControlName="staffType" [options]="types" appendTo="body" />
+      </label>
+      <label>Department
+        <p-select formControlName="departmentId" [options]="departments()" optionLabel="name" optionValue="id"
+                  [showClear]="true" placeholder="None" appendTo="body" />
+      </label>
+      <label>Phone <input pInputText type="tel" formControlName="phone" /></label>
+      <label>Email
+        <input pInputText type="email" formControlName="email" />
+        @if (invalid(form.controls.email)) { <small class="err">Enter a valid email.</small> }
+      </label>
+    </div>
+  </fieldset>
+
+  @if (isDoctor) {
+    <fieldset>
+      <legend>Doctor</legend>
+      <div class="grid">
+        <label>Specialty * <input pInputText formControlName="specialty" /></label>
+        <label>License number * <input pInputText formControlName="licenseNo" /></label>
+        <label>Default slot (minutes)
+          <input pInputText type="number" formControlName="slotMinutes" min="5" max="120" />
+        </label>
+      </div>
+    </fieldset>
+  }
+
+  @if (!loaded() && canHaveLogin) {
+    <fieldset>
+      <legend>Login (optional)</legend>
+      <div class="grid">
+        <label>Login email <input pInputText type="email" formControlName="loginEmail" autocomplete="off" /></label>
+        <label>Initial password <input pInputText type="password" formControlName="loginPassword" autocomplete="new-password" /></label>
+      </div>
+      <small>The role is set from the staff type. Passwords need 8+ characters with upper, lower case, a digit and a symbol.</small>
+    </fieldset>
+  }
+
+  @if (loaded()) {
+    <label><span><input type="checkbox" formControlName="isActive" /> Active (inactive staff cannot sign in)</span></label>
+  }
+
+  <p-button type="submit" label="Save" icon="pi pi-check" [loading]="saving()" />
+</form>

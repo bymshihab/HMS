@@ -1,0 +1,26 @@
+<header class="page-header">
+  <h1>Weekly schedule <small>{{ staff()?.fullName }}</small></h1>
+  <a routerLink="/staff">Back to staff</a>
+</header>
+
+@for (e of errors(); track e) { <p-message severity="error" [text]="e" /> }
+@if (saved()) { <p-message severity="success" text="Schedule saved." /> }
+
+<form class="form" (ngSubmit)="save()">
+  <fieldset>
+    <legend>Working windows</legend>
+    @for (g of entries.controls; track g; let i = $index) {
+      <div class="row" [formGroup]="g">
+        <p-select formControlName="dayOfWeek" [options]="days" appendTo="body" ariaLabel="Day" />
+        <input pInputText type="time" formControlName="startTime" aria-label="From" />
+        <input pInputText type="time" formControlName="endTime" aria-label="To" />
+        <input pInputText type="number" formControlName="slotMinutes" min="5" max="120" aria-label="Slot minutes" />
+        <p-button icon="pi pi-trash" severity="danger" [text]="true" ariaLabel="Remove window" (onClick)="remove(i)" />
+      </div>
+    } @empty {
+      <p>No working windows yet, so no appointments can be booked.</p>
+    }
+    <p-button label="Add window" icon="pi pi-plus" [text]="true" (onClick)="add()" />
+  </fieldset>
+  <p-button type="submit" label="Save schedule" icon="pi pi-check" [loading]="saving()" />
+</form>

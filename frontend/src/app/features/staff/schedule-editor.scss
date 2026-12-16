@@ -1,0 +1,6 @@
+.row {
+  display: grid;
+  grid-template-columns: 10rem repeat(3, 1fr) auto;
+  gap: .5rem;
+  margin-bottom: .5rem;
+}

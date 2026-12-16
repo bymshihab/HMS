@@ -23,6 +23,16 @@ export const routes: Routes = [
           { path: ':id', loadComponent: () => import('./features/patients/patient-form').then(m => m.PatientForm) },
         ],
       },
+      {
+        path: 'staff',
+        canActivate: [roleGuard(Roles.Admin)],
+        children: [
+          { path: '', loadComponent: () => import('./features/staff/staff-list').then(m => m.StaffList) },
+          { path: 'new', loadComponent: () => import('./features/staff/staff-form').then(m => m.StaffForm) },
+          { path: ':id', loadComponent: () => import('./features/staff/staff-form').then(m => m.StaffForm) },
+          { path: ':id/schedule', loadComponent: () => import('./features/staff/schedule-editor').then(m => m.ScheduleEditor) },
+        ],
+      },
     ],
   },
   { path: '**', redirectTo: '' },

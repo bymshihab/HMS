@@ -12,6 +12,7 @@ const NAV: NavItem[] = [
     label: 'Patients', icon: 'pi pi-users', path: '/patients',
     roles: [Roles.Admin, Roles.Receptionist, Roles.Doctor, Roles.Nurse, Roles.Billing],
   },
+  { label: 'Staff', icon: 'pi pi-id-card', path: '/staff', roles: [Roles.Admin] },
 ];
 
 @Component({
