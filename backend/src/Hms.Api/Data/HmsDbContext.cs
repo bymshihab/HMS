@@ -1,0 +1,206 @@
+using System.Text.Json;
+using Hms.Api.Common;
+using Hms.Api.Core;
+using Hms.Api.Patients;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+
+namespace Hms.Api.Data;
+
+public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser currentUser)
+    : IdentityDbContext<AppUser, AppRole, Guid>(options)
+{
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<UserBranch> UserBranches => Set<UserBranch>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Patient> Patients => Set<Patient>();
+
+    // Read by the query filters; EF re-evaluates it per context instance.
+    private int[] VisibleBranchIds => currentUser.BranchIds;
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        base.OnModelCreating(b);
+        b.HasDefaultSchema("core"); // Identity tables live in core; everything else names its schema.
+
+        b.HasSequence<long>("MrnSeq", "patient").StartsAt(100001);
+
+        b.Entity<Branch>(e =>
+        {
+            e.ToTable("Branch", "core");
+            e.Property(x => x.Code).HasMaxLength(10).IsUnicode(false);
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.Phone).HasMaxLength(30).IsUnicode(false);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+        });
+
+        b.Entity<Department>(e =>
+        {
+            e.ToTable("Department", "core");
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.HasIndex(x => new { x.BranchId, x.Name }).IsUnique();
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
+        });
+
+        b.Entity<UserBranch>(e =>
+        {
+            e.ToTable("UserBranch", "core");
+            e.HasKey(x => new { x.UserId, x.BranchId });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<AuditLog>(e =>
+        {
+            e.ToTable("AuditLog", "core");
+            e.Property(x => x.OccurredAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.Property(x => x.Action).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.EntityName).HasMaxLength(100).IsUnicode(false);
+            e.Property(x => x.EntityId).HasMaxLength(50).IsUnicode(false);
+            e.Property(x => x.IpAddress).HasMaxLength(45).IsUnicode(false);
+            e.HasIndex(x => new { x.EntityName, x.EntityId, x.OccurredAt }).IsDescending(false, false, true);
+            e.HasIndex(x => new { x.UserId, x.OccurredAt }).IsDescending(false, true);
+        });
+
+        b.Entity<RefreshToken>(e =>
+        {
+            e.ToTable("RefreshToken", "core");
+            e.Property(x => x.TokenHash).HasMaxLength(64).IsUnicode(false);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Patient>(e =>
+        {
+            e.ToTable("Patient", "patient");
+            e.Property(x => x.Mrn).HasMaxLength(20).IsUnicode(false)
+                .HasDefaultValueSql("'MRN' + CAST(NEXT VALUE FOR patient.MrnSeq AS varchar(18))");
+            e.HasIndex(x => x.Mrn).IsUnique();
+            e.Property(x => x.FirstName).HasMaxLength(100);
+            e.Property(x => x.LastName).HasMaxLength(100);
+            e.Property(x => x.Gender).HasConversion<string>().HasMaxLength(1).IsUnicode(false);
+            e.Property(x => x.Phone).HasMaxLength(30).IsUnicode(false);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.NationalId).HasMaxLength(30).IsUnicode(false);
+            e.Property(x => x.BloodGroup).HasMaxLength(3).IsUnicode(false);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.RegisteredBranchId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => new { x.LastName, x.FirstName }).HasFilter("[IsDeleted] = 0");
+            e.HasIndex(x => x.Phone).HasFilter("[IsDeleted] = 0");
+            e.HasIndex(x => x.NationalId).IsUnique().HasFilter("[NationalId] IS NOT NULL AND [IsDeleted] = 0");
+
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Patient_Gender", "[Gender] IN ('M','F','O')");
+                t.HasCheckConstraint("CK_Patient_BloodGroup",
+                    "[BloodGroup] IS NULL OR [BloodGroup] IN ('A+','A-','B+','B-','AB+','AB-','O+','O-')");
+            });
+
+            e.HasQueryFilter(x => !x.IsDeleted);
+
+            // Children are only ever reached through their patient and replaced as a set.
+            e.OwnsMany(x => x.EmergencyContacts, c =>
+            {
+                c.ToTable("EmergencyContact", "patient");
+                c.WithOwner().HasForeignKey("PatientId");
+                c.Property(x => x.Name).HasMaxLength(150);
+                c.Property(x => x.Relationship).HasMaxLength(50);
+                c.Property(x => x.Phone).HasMaxLength(30).IsUnicode(false);
+            });
+            e.OwnsMany(x => x.Allergies, a =>
+            {
+                a.ToTable("Allergy", "patient");
+                a.WithOwner().HasForeignKey("PatientId");
+                a.Property(x => x.Allergen).HasMaxLength(150);
+                a.Property(x => x.Reaction).HasMaxLength(200);
+                a.Property(x => x.Severity).HasConversion<string>().HasMaxLength(10).IsUnicode(false);
+            });
+        });
+    }
+
+    /// <summary>Adds an audit row for the current user. The caller saves.</summary>
+    public AuditLog Audit(AuditAction action, string entityName, object? entityId,
+        string? oldValues = null, string? newValues = null)
+    {
+        var row = new AuditLog
+        {
+            OccurredAt = DateTime.UtcNow,
+            UserId = currentUser.UserId,
+            BranchId = currentUser.BranchId,
+            Action = action,
+            EntityName = entityName,
+            EntityId = entityId?.ToString(),
+            OldValues = oldValues,
+            NewValues = newValues,
+            IpAddress = currentUser.IpAddress,
+        };
+        AuditLogs.Add(row);
+        return row;
+    }
+
+    /// <summary>
+    /// Stamps created/updated fields, enforces branch ownership on writes, and records an audit row per change.
+    /// Audit rows are saved in the same transaction so a change is never persisted without its trail.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken ct = default)
+    {
+        ChangeTracker.DetectChanges();
+        var now = DateTime.UtcNow;
+        var userId = currentUser.UserId;
+
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.Entity is IBranchOwned owned && entry.State is EntityState.Added or EntityState.Modified
+                && userId is not null && !currentUser.BranchIds.Contains(owned.BranchId))
+                throw new UnauthorizedAccessException($"User has no access to branch {owned.BranchId}.");
+
+            if (entry.Entity is not IStamped stamped) continue;
+            if (entry.State == EntityState.Added) { stamped.CreatedAt = now; stamped.CreatedBy = userId; }
+            else if (entry.State == EntityState.Modified) { stamped.UpdatedAt = now; stamped.UpdatedBy = userId; }
+        }
+
+        var pending = ChangeTracker.Entries<IAudited>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(e => (Entry: e, Action: ActionOf(e), Old: e.State == EntityState.Added ? null : Snapshot(e, original: true),
+                New: e.State == EntityState.Deleted ? null : Snapshot(e, original: false)))
+            .Where(p => p.Entry.State == EntityState.Added || p.Old is not null || p.New is not null)
+            .ToList();
+
+        if (pending.Count == 0) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+
+        await using var tx = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(ct) : null;
+        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+        foreach (var p in pending)
+            Audit(p.Action, p.Entry.Metadata.ClrType.Name, p.Entry.Property("Id").CurrentValue, p.Old, p.New);
+        await base.SaveChangesAsync(acceptAllChangesOnSuccess, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return saved;
+    }
+
+    private static AuditAction ActionOf(EntityEntry e) => e.State switch
+    {
+        EntityState.Added => AuditAction.Create,
+        EntityState.Deleted => AuditAction.Delete,
+        _ when e.Properties.Any(p => p.Metadata.Name == "IsDeleted" && p.IsModified && p.CurrentValue is true) => AuditAction.Delete,
+        _ => AuditAction.Update,
+    };
+
+    /// <summary>Added/Deleted: all values. Modified: only the changed ones. Null when nothing changed.</summary>
+    private static string? Snapshot(EntityEntry e, bool original)
+    {
+        var props = e.Properties.Where(p => p.Metadata.Name != "RowVersion" && !p.Metadata.IsPrimaryKey());
+        if (e.State == EntityState.Modified) props = props.Where(p => p.IsModified);
+        var values = props.ToDictionary(p => p.Metadata.Name, p => original ? p.OriginalValue : p.CurrentValue);
+        return values.Count == 0 ? null : JsonSerializer.Serialize(values);
+    }
+}
