@@ -51,6 +51,24 @@ export const routes: Routes = [
         loadComponent: () => import('./features/medicines/medicine-catalog').then(m => m.MedicineCatalog),
       },
       {
+        path: 'ipd',
+        canActivate: [roleGuard(Roles.Admin, Roles.Receptionist, Roles.Doctor, Roles.Nurse)],
+        children: [
+          { path: '', loadComponent: () => import('./features/ipd/ipd-board').then(m => m.IpdBoard) },
+          { path: 'admissions', loadComponent: () => import('./features/ipd/admissions').then(m => m.Admissions) },
+          {
+            path: 'admissions/new',
+            canActivate: [roleGuard(Roles.Doctor)],
+            loadComponent: () => import('./features/ipd/request-admission').then(m => m.RequestAdmission),
+          },
+          {
+            path: 'setup',
+            canActivate: [roleGuard(Roles.Admin)],
+            loadComponent: () => import('./features/ipd/ward-setup').then(m => m.WardSetup),
+          },
+        ],
+      },
+      {
         path: 'staff',
         canActivate: [roleGuard(Roles.Admin)],
         children: [

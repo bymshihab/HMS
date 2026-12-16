@@ -8,20 +8,7 @@
 <form class="form" (ngSubmit)="save()">
   <fieldset>
     <legend>Patient</legend>
-    @if (patient(); as p) {
-      <p><strong>{{ p.firstName }} {{ p.lastName }}</strong> <small>{{ p.mrn }}</small>
-        @if (id() === undefined) { <a href="#" (click)="$event.preventDefault(); patient.set(null)">Change</a> }
-      </p>
-    } @else {
-      <input pInputText type="search" [formControl]="search" placeholder="Search by name, phone or MRN" aria-label="Find patient" autofocus />
-      <ul class="matches">
-        @for (m of matches(); track m.id) {
-          <li><a href="#" (click)="$event.preventDefault(); choosePatient(m)">
-            {{ m.mrn }} {{ m.lastName }}, {{ m.firstName }} ({{ m.dateOfBirth }}, {{ m.phone }})
-          </a></li>
-        }
-      </ul>
-    }
+    <app-patient-picker [selected]="patient()" [changeable]="id() === undefined" (picked)="patient.set($event)" />
   </fieldset>
 
   <fieldset>
