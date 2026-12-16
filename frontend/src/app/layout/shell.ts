@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
     label: 'Appointments', icon: 'pi pi-calendar', path: '/appointments',
     roles: [Roles.Admin, Roles.Receptionist, Roles.Doctor, Roles.Nurse],
   },
+  { label: 'Medicines', icon: 'pi pi-box', path: '/medicines', roles: [Roles.Admin] },
   { label: 'Staff', icon: 'pi pi-id-card', path: '/staff', roles: [Roles.Admin] },
 ];
 

@@ -1,0 +1,34 @@
+<header class="page-header"><h1>Medicine catalog</h1></header>
+
+@if (error()) { <p-message severity="error" [text]="error()!" /> }
+
+<form [formGroup]="form" (ngSubmit)="save()" class="form">
+  <fieldset>
+    <legend>{{ editingId() === null ? 'Add medicine' : 'Edit medicine' }}</legend>
+    <div class="grid">
+      <label>Name * <input pInputText formControlName="name" /></label>
+      <label>Generic name <input pInputText formControlName="genericName" /></label>
+      <label>Form <input pInputText formControlName="form" placeholder="tablet, syrup…" /></label>
+      <label>Strength <input pInputText formControlName="strength" placeholder="500mg" /></label>
+    </div>
+    <label><span><input type="checkbox" formControlName="isActive" /> Active (can be prescribed)</span></label>
+    <div>
+      <p-button type="submit" [label]="editingId() === null ? 'Add' : 'Save'" icon="pi pi-check" />
+      @if (editingId() !== null) { <p-button label="Cancel" [text]="true" (onClick)="reset()" /> }
+    </div>
+  </fieldset>
+</form>
+
+<input pInputText type="search" class="search" [formControl]="search" (input)="load()" placeholder="Search medicines" aria-label="Search medicines" />
+
+<p-table [value]="items()" dataKey="id">
+  <ng-template #header><tr><th>Name</th><th>Generic</th><th>Form</th><th>Strength</th><th>Status</th><th></th></tr></ng-template>
+  <ng-template #body let-m>
+    <tr>
+      <td>{{ m.name }}</td><td>{{ m.genericName }}</td><td>{{ m.form }}</td><td>{{ m.strength }}</td>
+      <td>{{ m.isActive ? 'Active' : 'Inactive' }}</td>
+      <td class="actions"><a href="#" (click)="$event.preventDefault(); edit(m)">Edit</a></td>
+    </tr>
+  </ng-template>
+  <ng-template #emptymessage><tr><td colspan="6">No medicines found.</td></tr></ng-template>
+</p-table>

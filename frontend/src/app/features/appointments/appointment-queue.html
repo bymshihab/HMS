@@ -25,6 +25,9 @@
       <td>{{ a.reason }}</td>
       <td>{{ a.status }}@if (a.cancelReason) { <small> ({{ a.cancelReason }})</small> }</td>
       <td class="actions">
+        @if (isDoctor && (a.status === 'CheckedIn' || a.status === 'InConsultation')) {
+          <a href="#" (click)="$event.preventDefault(); consult(a)">{{ a.status === 'CheckedIn' ? 'Start consultation' : 'Continue' }}</a>
+        }
         @if (canSchedule) {
           @if (a.status === 'Booked') {
             <a href="#" (click)="$event.preventDefault(); checkIn(a)">Check in</a>

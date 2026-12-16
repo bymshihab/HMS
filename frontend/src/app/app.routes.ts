@@ -41,6 +41,16 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'consultations/:id',
+        canActivate: [roleGuard(Roles.Admin, Roles.Doctor, Roles.Nurse)],
+        loadComponent: () => import('./features/consultations/consultation-page').then(m => m.ConsultationPage),
+      },
+      {
+        path: 'medicines',
+        canActivate: [roleGuard(Roles.Admin)],
+        loadComponent: () => import('./features/medicines/medicine-catalog').then(m => m.MedicineCatalog),
+      },
+      {
         path: 'staff',
         canActivate: [roleGuard(Roles.Admin)],
         children: [

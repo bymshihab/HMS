@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
@@ -11,6 +12,7 @@ import { Roles } from '../../core/models';
 import { problemMessages } from '../../core/problem';
 import { Appointment, DoctorSummary, timeOf } from './appointment.models';
 import { AppointmentService } from './appointment.service';
+import { ConsultationService } from '../consultations/consultation.service';
 
 /** One doctor's appointments for a day. Doctors see their own queue; others pick a doctor. */
 @Component({
@@ -21,11 +23,14 @@ import { AppointmentService } from './appointment.service';
 export class AppointmentQueue implements OnInit {
   private readonly appointments = inject(AppointmentService);
   private readonly auth = inject(AuthService);
+  private readonly consultations = inject(ConsultationService);
+  private readonly router = inject(Router);
 
   /** Query parameters, bound by the router: ?date=2026-12-21&doctor=3 */
   readonly doctor = input<string | undefined>();
   readonly dateParam = input<string | undefined>(undefined, { alias: 'date' });
 
+  protected readonly isDoctor = this.auth.hasAnyRole([Roles.Doctor]);
   protected readonly isOnlyDoctor = this.auth.hasAnyRole([Roles.Doctor]) && !this.auth.hasAnyRole([Roles.Admin]);
   protected readonly canSchedule = this.auth.hasAnyRole([Roles.Admin, Roles.Receptionist]);
   protected readonly doctors = signal<DoctorSummary[]>([]);
@@ -48,6 +53,14 @@ export class AppointmentQueue implements OnInit {
 
   protected setDoctor(id: number | null): void { this.doctorId.set(id); this.load(); }
   protected setDate(date: string): void { if (date) { this.date.set(date); this.load(); } }
+
+  /** Starts the visit, or resumes it when it was already started. */
+  protected consult(a: Appointment): void {
+    this.consultations.start(a.id).subscribe({
+      next: c => void this.router.navigate(['/consultations', c.id]),
+      error: e => this.error.set(problemMessages(e)[0]),
+    });
+  }
 
   protected checkIn(a: Appointment): void { this.act(this.appointments.checkIn(a.id)); }
   protected noShow(a: Appointment): void { this.act(this.appointments.noShow(a.id)); }
