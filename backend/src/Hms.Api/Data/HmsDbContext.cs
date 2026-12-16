@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Hms.Api.Common;
 using Hms.Api.Core;
+using Hms.Api.Opd;
 using Hms.Api.Patients;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,9 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
     public DbSet<UserBranch> UserBranches => Set<UserBranch>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Staff> Staff => Set<Staff>();
+    public DbSet<Doctor> Doctors => Set<Doctor>();
+    public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
     public DbSet<Patient> Patients => Set<Patient>();
 
     // Read by the query filters; EF re-evaluates it per context instance.
@@ -44,6 +48,50 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
             e.ToTable("Department", "core");
             e.Property(x => x.Name).HasMaxLength(100);
             e.HasIndex(x => new { x.BranchId, x.Name }).IsUnique();
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
+        });
+
+        b.Entity<Staff>(e =>
+        {
+            e.ToTable("Staff", "core");
+            e.Property(x => x.EmployeeNo).HasMaxLength(30).IsUnicode(false);
+            e.HasIndex(x => x.EmployeeNo).IsUnique();
+            e.Property(x => x.FullName).HasMaxLength(150);
+            e.Property(x => x.StaffType).HasConversion<string>().HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.Phone).HasMaxLength(30).IsUnicode(false);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasIndex(x => x.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL");
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Department>().WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => !x.IsDeleted && VisibleBranchIds.Contains(x.BranchId));
+        });
+
+        b.Entity<Doctor>(e =>
+        {
+            e.ToTable("Doctor", "core", t => t.HasCheckConstraint("CK_Doctor_Slot", "[DefaultSlotMinutes] BETWEEN 5 AND 120"));
+            e.Property(x => x.Specialty).HasMaxLength(100);
+            e.Property(x => x.LicenseNo).HasMaxLength(50).IsUnicode(false);
+            e.HasIndex(x => x.LicenseNo).IsUnique();
+            e.HasOne(x => x.Staff).WithOne(s => s.Doctor).HasForeignKey<Doctor>(x => x.StaffId).OnDelete(DeleteBehavior.Restrict);
+            // A doctor is visible exactly when their staff record is.
+            e.HasQueryFilter(x => !x.Staff.IsDeleted && VisibleBranchIds.Contains(x.Staff.BranchId));
+        });
+
+        b.Entity<DoctorSchedule>(e =>
+        {
+            e.ToTable("DoctorSchedule", "opd", t =>
+            {
+                t.HasCheckConstraint("CK_Schedule_Time", "[EndTime] > [StartTime]");
+                t.HasCheckConstraint("CK_Schedule_Slot", "[SlotMinutes] BETWEEN 5 AND 120");
+            });
+            e.Property(x => x.DayOfWeek).HasConversion<byte>();
+            e.Property(x => x.StartTime).HasColumnType("time(0)");
+            e.Property(x => x.EndTime).HasColumnType("time(0)");
+            e.HasOne<Doctor>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
             e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
         });

@@ -39,6 +39,10 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.UseSetting("ConnectionStrings:Default", _sql.GetConnectionString());
 
+    public Task<int> MainBranchIdAsync() =>
+        QueryDbAsync(db => Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+            .SingleAsync(db.Branches.Where(b => b.Code == "MAIN").Select(b => b.Id)));
+
     public async Task<int> CreateBranchAsync(string code)
     {
         await using var scope = Services.CreateAsyncScope();
