@@ -166,7 +166,7 @@ CREATE TABLE opd.Appointment (
 );
 -- Core rule: a doctor cannot have two live appointments at the same start time
 CREATE UNIQUE INDEX UX_Appointment_DoctorSlot ON opd.Appointment (DoctorId, StartAt)
-    WHERE Status NOT IN ('Cancelled','NoShow');
+    WHERE Status IN ('Booked','CheckedIn','InConsultation','Completed');  -- filtered indexes do not allow NOT IN
 CREATE INDEX IX_Appointment_DoctorDay ON opd.Appointment (BranchId, DoctorId, StartAt);
 CREATE INDEX IX_Appointment_Patient   ON opd.Appointment (PatientId, StartAt DESC);
 
