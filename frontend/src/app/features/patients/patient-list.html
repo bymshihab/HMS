@@ -1,0 +1,58 @@
+<header class="page-header">
+  <h1>Patients</h1>
+  @if (canRegister) {
+    <p-button label="Register patient" icon="pi pi-plus" routerLink="/patients/new" />
+  }
+</header>
+
+<input
+  pInputText
+  type="search"
+  class="search"
+  [formControl]="search"
+  placeholder="Search by name, phone or MRN"
+  aria-label="Search patients"
+  autofocus
+/>
+
+@if (error()) {
+  <p-message severity="error" [text]="error()!" />
+}
+
+<p-table
+  [value]="items()"
+  [lazy]="true"
+  (onLazyLoad)="onLazyLoad($event)"
+  [paginator]="true"
+  [rows]="pageSize"
+  [first]="first()"
+  [totalRecords]="total()"
+  [loading]="loading()"
+  dataKey="id"
+>
+  <ng-template #header>
+    <tr>
+      <th>MRN</th>
+      <th>Name</th>
+      <th>Date of birth</th>
+      <th>Gender</th>
+      <th>Phone</th>
+      <th></th>
+    </tr>
+  </ng-template>
+  <ng-template #body let-p>
+    <tr>
+      <td>{{ p.mrn }}</td>
+      <td>{{ p.lastName }}, {{ p.firstName }}</td>
+      <td>{{ p.dateOfBirth }}</td>
+      <td>{{ p.gender }}</td>
+      <td>{{ p.phone }}</td>
+      <td class="actions">
+        <a [routerLink]="['/patients', p.id]">Open</a>
+      </td>
+    </tr>
+  </ng-template>
+  <ng-template #emptymessage>
+    <tr><td colspan="6">No patients found.</td></tr>
+  </ng-template>
+</p-table>

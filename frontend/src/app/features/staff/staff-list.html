@@ -1,0 +1,28 @@
+<header class="page-header">
+  <h1>Staff</h1>
+  <p-button label="Add staff" icon="pi pi-plus" routerLink="/staff/new" />
+</header>
+
+@if (error()) { <p-message severity="error" [text]="error()!" /> }
+
+<p-table [value]="staff()" [loading]="loading()" dataKey="id">
+  <ng-template #header>
+    <tr><th>Employee no.</th><th>Name</th><th>Type</th><th>Specialty</th><th>Login</th><th>Status</th><th></th></tr>
+  </ng-template>
+  <ng-template #body let-s>
+    <tr>
+      <td>{{ s.employeeNo }}</td>
+      <td>{{ s.fullName }}</td>
+      <td>{{ s.staffType }}</td>
+      <td>{{ s.doctor?.specialty }}</td>
+      <td>{{ s.hasLogin ? 'Yes' : 'No' }}</td>
+      <td>{{ s.isActive ? 'Active' : 'Inactive' }}</td>
+      <td class="actions">
+        @if (s.doctor) { <a [routerLink]="['/staff', s.id, 'schedule']">Schedule</a> }
+        <a [routerLink]="['/staff', s.id]">Edit</a>
+        <a href="#" (click)="$event.preventDefault(); remove(s)">Remove</a>
+      </td>
+    </tr>
+  </ng-template>
+  <ng-template #emptymessage><tr><td colspan="7">No staff yet.</td></tr></ng-template>
+</p-table>

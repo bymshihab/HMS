@@ -166,7 +166,7 @@ CREATE TABLE opd.Appointment (
 );
 -- Core rule: a doctor cannot have two live appointments at the same start time
 CREATE UNIQUE INDEX UX_Appointment_DoctorSlot ON opd.Appointment (DoctorId, StartAt)
-    WHERE Status NOT IN ('Cancelled','NoShow');
+    WHERE Status IN ('Booked','CheckedIn','InConsultation','Completed');  -- filtered indexes do not allow NOT IN
 CREATE INDEX IX_Appointment_DoctorDay ON opd.Appointment (BranchId, DoctorId, StartAt);
 CREATE INDEX IX_Appointment_Patient   ON opd.Appointment (PatientId, StartAt DESC);
 
@@ -177,6 +177,7 @@ CREATE TABLE opd.Consultation (
     DoctorId      int          NOT NULL REFERENCES core.Doctor(Id),
     AppointmentId bigint       NULL REFERENCES opd.Appointment(Id),
     ConsultedAt   datetime2    NOT NULL DEFAULT SYSUTCDATETIME(),
+    CompletedAt   datetime2    NULL,          -- set when the doctor completes the visit; the record is then read-only
     Complaint     nvarchar(1000) NULL,
     BpSystolic    smallint     NULL,
     BpDiastolic   smallint     NULL,
@@ -210,6 +211,8 @@ CREATE TABLE opd.Prescription (
     IssuedAt       datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
     Advice         nvarchar(1000) NULL
 );
+
+CREATE UNIQUE INDEX UX_Prescription_Consultation ON opd.Prescription (ConsultationId);  -- one prescription per consultation
 
 CREATE TABLE opd.PrescriptionItem (
     Id             bigint IDENTITY PRIMARY KEY,
@@ -272,6 +275,8 @@ CREATE TABLE ipd.Admission (
 );
 CREATE INDEX IX_Admission_Patient ON ipd.Admission (PatientId, RequestedAt DESC);
 CREATE INDEX IX_Admission_Active  ON ipd.Admission (BranchId, Status) WHERE Status IN ('Requested','Admitted');
+-- A patient has at most one open admission at a time
+CREATE UNIQUE INDEX UX_Admission_OpenPatient ON ipd.Admission (PatientId) WHERE Status IN ('Requested','Admitted');
 
 CREATE TABLE ipd.BedAssignment (
     Id          bigint IDENTITY PRIMARY KEY,

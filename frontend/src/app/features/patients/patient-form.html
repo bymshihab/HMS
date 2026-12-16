@@ -1,0 +1,101 @@
+<header class="page-header">
+  <h1>
+    @if (loaded(); as p) { {{ p.firstName }} {{ p.lastName }} <small>{{ p.mrn }}</small> }
+    @else if (id() === undefined) { Register patient }
+  </h1>
+  <a routerLink="/patients">Back to patients</a>
+</header>
+
+@for (e of errors(); track e) {
+  <p-message severity="error" [text]="e" />
+}
+
+@if (duplicates(); as d) {
+  <section class="duplicates" role="alert">
+    <p-message severity="warn" text="A patient with the same details may already exist." />
+    <ul>
+      @for (c of d.candidates; track c.id) {
+        <li>
+          <a [routerLink]="['/patients', c.id]" target="_blank">{{ c.mrn }}</a>
+          {{ c.firstName }} {{ c.lastName }}, born {{ c.dateOfBirth }}, {{ c.phone }}
+        </li>
+      }
+    </ul>
+    <p-button label="This is a different person, register anyway" severity="warn" (onClick)="save(true)" />
+  </section>
+}
+
+<form [formGroup]="form" (ngSubmit)="save()" class="form">
+  <fieldset>
+    <legend>Demographics</legend>
+    <div class="grid">
+      <label>First name *
+        <input pInputText formControlName="firstName" autocomplete="off" />
+        @if (invalid(form.controls.firstName)) { <small class="err">First name is required.</small> }
+      </label>
+      <label>Last name *
+        <input pInputText formControlName="lastName" autocomplete="off" />
+        @if (invalid(form.controls.lastName)) { <small class="err">Last name is required.</small> }
+      </label>
+      <label>Date of birth *
+        <input pInputText type="date" formControlName="dateOfBirth" [max]="today" min="1900-01-01" />
+        @if (invalid(form.controls.dateOfBirth)) { <small class="err">Date of birth is required.</small> }
+      </label>
+      <label>Gender *
+        <p-select formControlName="gender" [options]="genders" optionLabel="label" optionValue="value" placeholder="Select" appendTo="body" />
+        @if (invalid(form.controls.gender)) { <small class="err">Gender is required.</small> }
+      </label>
+      <label>Phone *
+        <input pInputText type="tel" formControlName="phone" />
+        @if (invalid(form.controls.phone)) { <small class="err">Phone is required.</small> }
+      </label>
+      <label>Email
+        <input pInputText type="email" formControlName="email" />
+        @if (invalid(form.controls.email)) { <small class="err">Enter a valid email.</small> }
+      </label>
+      <label>National ID
+        <input pInputText formControlName="nationalId" autocomplete="off" />
+      </label>
+      <label>Blood group
+        <p-select formControlName="bloodGroup" [options]="bloodGroups" placeholder="Unknown" [showClear]="true" appendTo="body" />
+      </label>
+      <label class="wide">Address
+        <input pInputText formControlName="address" />
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Emergency contacts</legend>
+    <div formArrayName="emergencyContacts">
+      @for (c of form.controls.emergencyContacts.controls; track c; let i = $index) {
+        <div class="row" [formGroupName]="i">
+          <input pInputText formControlName="name" placeholder="Name" aria-label="Contact name" />
+          <input pInputText formControlName="relationship" placeholder="Relationship" aria-label="Relationship" />
+          <input pInputText type="tel" formControlName="phone" placeholder="Phone" aria-label="Contact phone" />
+          @if (canEdit) { <p-button icon="pi pi-trash" severity="danger" [text]="true" ariaLabel="Remove contact" (onClick)="removeContact(i)" /> }
+        </div>
+      }
+    </div>
+    @if (canEdit) { <p-button label="Add contact" icon="pi pi-plus" [text]="true" (onClick)="addContact()" /> }
+  </fieldset>
+
+  <fieldset>
+    <legend>Allergies</legend>
+    <div formArrayName="allergies">
+      @for (a of form.controls.allergies.controls; track a; let i = $index) {
+        <div class="row" [formGroupName]="i">
+          <input pInputText formControlName="allergen" placeholder="Allergen" aria-label="Allergen" />
+          <input pInputText formControlName="reaction" placeholder="Reaction" aria-label="Reaction" />
+          <p-select formControlName="severity" [options]="severities" appendTo="body" />
+          @if (canEdit) { <p-button icon="pi pi-trash" severity="danger" [text]="true" ariaLabel="Remove allergy" (onClick)="removeAllergy(i)" /> }
+        </div>
+      }
+    </div>
+    @if (canEdit) { <p-button label="Add allergy" icon="pi pi-plus" [text]="true" (onClick)="addAllergy()" /> }
+  </fieldset>
+
+  @if (canEdit) {
+    <p-button type="submit" [label]="loaded() ? 'Save changes' : 'Register'" icon="pi pi-check" [loading]="saving()" />
+  }
+</form>

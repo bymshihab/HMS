@@ -1,0 +1,51 @@
+<header class="page-header">
+  <h1>Bed board</h1>
+  <a routerLink="/ipd/admissions">Admissions</a>
+</header>
+
+@if (board(); as b) {
+  <p class="summary" aria-live="polite">
+    <span class="chip Occupied">{{ b.summary.occupied }} occupied</span>
+    <span class="chip Available">{{ b.summary.available }} available</span>
+    <span class="chip Cleaning">{{ b.summary.cleaning }} cleaning</span>
+    <span class="chip Maintenance">{{ b.summary.maintenance }} maintenance</span>
+    <small>of {{ b.summary.total }} beds
+      @if (stale()) { · <strong>connection lost, showing the last update</strong> }
+      @else if (updatedAt()) { · updated {{ updatedAt()!.toLocaleTimeString() }} }
+    </small>
+  </p>
+
+  @if (error()) { <p-message severity="error" [text]="error()!" /> }
+
+  @for (w of b.wards; track w.id) {
+    <section class="ward">
+      <h2>{{ w.name }} <small>{{ w.wardType }}</small></h2>
+      <div class="beds">
+        @for (bed of w.beds; track bed.id) {
+          <article class="bed {{ bed.status }}">
+            <header><strong>{{ bed.bedNo }}</strong> <span>{{ bed.status }}</span></header>
+            @if (bed.patientName) {
+              <a [routerLink]="['/ipd/admissions']">{{ bed.patientName }}</a>
+              <small>{{ bed.mrn }}</small>
+            } @else {
+              <small>{{ bed.serviceName }}</small>
+            }
+            @if (canManageBeds) {
+              <footer>
+                @if (bed.status === 'Cleaning') { <a href="#" (click)="$event.preventDefault(); setStatus(bed, 'Available')">Mark clean</a> }
+                @if (bed.status === 'Available' || bed.status === 'Cleaning') {
+                  <a href="#" (click)="$event.preventDefault(); setStatus(bed, 'Maintenance')">Maintenance</a>
+                }
+                @if (bed.status === 'Maintenance') { <a href="#" (click)="$event.preventDefault(); setStatus(bed, 'Available')">Back in service</a> }
+              </footer>
+            }
+          </article>
+        }
+      </div>
+    </section>
+  } @empty {
+    <p>No wards yet. An administrator can add them under Ward setup.</p>
+  }
+} @else {
+  <p>Loading…</p>
+}

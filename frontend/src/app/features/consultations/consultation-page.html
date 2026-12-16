@@ -1,0 +1,81 @@
+@if (consultation(); as c) {
+  <header class="page-header">
+    <h1>{{ c.patient.fullName }} <small>{{ c.patient.mrn }} · {{ c.patient.dateOfBirth }} · {{ c.patient.gender }}
+      @if (c.patient.bloodGroup) { · {{ c.patient.bloodGroup }} }</small></h1>
+    <a routerLink="/appointments">Back to appointments</a>
+  </header>
+
+  @if (c.patient.allergies.length) {
+    <p-message severity="warn" styleClass="allergy">
+      <strong>Allergies:</strong>
+      @for (a of c.patient.allergies; track a.allergen) { {{ a.allergen }} ({{ a.severity }}{{ a.reaction ? ', ' + a.reaction : '' }})&nbsp; }
+    </p-message>
+  }
+  @if (readOnly) { <p-message severity="info" text="This visit is completed and can no longer be changed." /> }
+}
+
+@for (e of errors(); track e) { <p-message severity="error" [text]="e" /> }
+
+<form [formGroup]="form" class="form" (ngSubmit)="save()">
+  <fieldset>
+    <legend>Presenting complaint</legend>
+    <textarea pTextarea formControlName="complaint" rows="2" aria-label="Complaint"></textarea>
+  </fieldset>
+
+  <fieldset>
+    <legend>Vitals</legend>
+    <div class="vitals">
+      <label>BP systolic <input pInputText type="number" formControlName="bpSystolic" /></label>
+      <label>BP diastolic <input pInputText type="number" formControlName="bpDiastolic" /></label>
+      <label>Pulse (bpm) <input pInputText type="number" formControlName="pulseBpm" /></label>
+      <label>Temp (°C) <input pInputText type="number" step="0.1" formControlName="temperatureC" /></label>
+      <label>SpO₂ (%) <input pInputText type="number" formControlName="spo2Percent" /></label>
+      <label>Weight (kg) <input pInputText type="number" step="0.1" formControlName="weightKg" /></label>
+      <label>Height (cm) <input pInputText type="number" step="0.1" formControlName="heightCm" /></label>
+    </div>
+    @if (form.touched && (form.controls.temperatureC.invalid || form.controls.bpSystolic.invalid || form.controls.bpDiastolic.invalid
+         || form.controls.pulseBpm.invalid || form.controls.spo2Percent.invalid || form.controls.weightKg.invalid || form.controls.heightCm.invalid)) {
+      <small class="err">One or more vitals are outside a plausible range.</small>
+    }
+  </fieldset>
+
+  <fieldset>
+    <legend>Diagnosis</legend>
+    <div class="grid">
+      <label class="wide">Diagnosis <input pInputText formControlName="diagnosis" /></label>
+      <label>ICD code <input pInputText formControlName="icdCode" maxlength="10" /></label>
+    </div>
+    <label>Notes <textarea pTextarea formControlName="notes" rows="3"></textarea></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Prescription</legend>
+    <div formArrayName="items">
+      @for (g of form.controls.items.controls; track g; let i = $index) {
+        <div class="rx" [formGroupName]="i">
+          <p-select formControlName="medicineId" [options]="medicines()" optionValue="id" [optionLabel]="'name'"
+                    [filter]="true" filterBy="name" (onFilter)="searchMedicines($event.filter ?? '')"
+                    (onShow)="searchMedicines('')" placeholder="Medicine" appendTo="body" ariaLabel="Medicine">
+            <ng-template #selectedItem let-m>{{ label(m) }}</ng-template>
+            <ng-template let-m #item>{{ label(m) }}</ng-template>
+          </p-select>
+          <input pInputText formControlName="dosage" placeholder="Dosage, e.g. 1 tablet" aria-label="Dosage" />
+          <input pInputText formControlName="frequency" placeholder="Frequency, e.g. twice daily" aria-label="Frequency" />
+          <input pInputText type="number" formControlName="durationDays" min="1" max="365" aria-label="Days" />
+          <input pInputText formControlName="instructions" placeholder="Instructions" aria-label="Instructions" />
+          @if (!readOnly) { <p-button icon="pi pi-trash" severity="danger" [text]="true" ariaLabel="Remove medicine" (onClick)="removeItem(i)" /> }
+        </div>
+      }
+    </div>
+    @if (!readOnly) { <p-button label="Add medicine" icon="pi pi-plus" [text]="true" (onClick)="addItem()" /> }
+    <label>Advice <textarea pTextarea formControlName="advice" rows="2"></textarea></label>
+  </fieldset>
+
+  @if (!readOnly) {
+    <div class="buttons">
+      <p-button type="submit" label="Save draft" icon="pi pi-save" severity="secondary" [loading]="saving()" />
+      <p-button label="Complete visit" icon="pi pi-check" (onClick)="complete()" [disabled]="saving()" />
+      @if (savedAt()) { <small>Saved {{ savedAt()!.toLocaleTimeString() }}</small> }
+    </div>
+  }
+</form>

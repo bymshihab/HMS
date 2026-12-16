@@ -1,0 +1,36 @@
+html, body { margin: 0; font-family: system-ui, sans-serif; }
+a { color: var(--p-primary-color); }
+
+/* Shared page building blocks */
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+
+  h1 { margin: 0; font-size: 1.5rem; }
+  small { font-size: 1rem; color: var(--p-text-muted-color); margin-left: .5rem; }
+}
+
+.form { display: grid; gap: 1.25rem; max-width: 56rem; }
+
+fieldset {
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+label { display: grid; gap: .35rem; font-size: .9rem; }
+.wide { grid-column: 1 / -1; }
+.err { color: var(--p-red-500); }
+.actions { text-align: right; white-space: nowrap; }
+.actions a + a { margin-left: .75rem; }
+.filters { display: flex; gap: .75rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
+.matches { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .25rem; }
