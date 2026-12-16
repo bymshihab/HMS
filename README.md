@@ -1,5 +1,5 @@
 # Hospital Management System (HMS)
-Note: Creating MVP projects for learning perpose. 
+Note: Creating MVP project for learning perpose. 
 See [docs/PRD.md](docs/PRD.md) for scope and [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md) for the build order.
 
 ## Run it locally
