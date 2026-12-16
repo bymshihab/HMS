@@ -32,3 +32,5 @@ label { display: grid; gap: .35rem; font-size: .9rem; }
 .err { color: var(--p-red-500); }
 .actions { text-align: right; white-space: nowrap; }
 .actions a + a { margin-left: .75rem; }
+.filters { display: flex; gap: .75rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
+.matches { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .25rem; }

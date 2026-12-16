@@ -1,0 +1,49 @@
+<header class="page-header">
+  <h1>{{ id() === undefined ? 'Book appointment' : 'Reschedule appointment' }}</h1>
+  <a routerLink="/appointments">Back to queue</a>
+</header>
+
+@for (e of errors(); track e) { <p-message severity="error" [text]="e" /> }
+
+<form class="form" (ngSubmit)="save()">
+  <fieldset>
+    <legend>Patient</legend>
+    @if (patient(); as p) {
+      <p><strong>{{ p.firstName }} {{ p.lastName }}</strong> <small>{{ p.mrn }}</small>
+        @if (id() === undefined) { <a href="#" (click)="$event.preventDefault(); patient.set(null)">Change</a> }
+      </p>
+    } @else {
+      <input pInputText type="search" [formControl]="search" placeholder="Search by name, phone or MRN" aria-label="Find patient" autofocus />
+      <ul class="matches">
+        @for (m of matches(); track m.id) {
+          <li><a href="#" (click)="$event.preventDefault(); choosePatient(m)">
+            {{ m.mrn }} {{ m.lastName }}, {{ m.firstName }} ({{ m.dateOfBirth }}, {{ m.phone }})
+          </a></li>
+        }
+      </ul>
+    }
+  </fieldset>
+
+  <fieldset>
+    <legend>Doctor and time</legend>
+    <div class="grid">
+      <label>Doctor
+        <p-select [options]="doctors()" optionLabel="fullName" optionValue="id" [ngModel]="doctorId()" [ngModelOptions]="{standalone: true}"
+                  (ngModelChange)="chooseDoctor($event)" [disabled]="id() !== undefined" placeholder="Select a doctor" appendTo="body" />
+      </label>
+      <label>Date
+        <input pInputText type="date" [value]="date()" (change)="chooseDate($any($event.target).value)" />
+      </label>
+    </div>
+    <app-slot-picker [doctorId]="doctorId()" [date]="date()" [selected]="slot()" (picked)="slot.set($event)" />
+    @if (slot()) { <p>Selected time: <strong>{{ time(slot()!) }}</strong></p> }
+  </fieldset>
+
+  @if (id() === undefined) {
+    <label>Reason for visit
+      <input pInputText [formControl]="reason" maxlength="300" />
+    </label>
+  }
+
+  <p-button type="submit" [label]="id() === undefined ? 'Book' : 'Move appointment'" icon="pi pi-calendar-plus" [loading]="saving()" />
+</form>

@@ -24,6 +24,23 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'appointments',
+        canActivate: [roleGuard(Roles.Admin, Roles.Receptionist, Roles.Doctor, Roles.Nurse)],
+        children: [
+          { path: '', loadComponent: () => import('./features/appointments/appointment-queue').then(m => m.AppointmentQueue) },
+          {
+            path: 'new',
+            canActivate: [roleGuard(Roles.Admin, Roles.Receptionist)],
+            loadComponent: () => import('./features/appointments/book-appointment').then(m => m.BookAppointment),
+          },
+          {
+            path: ':id/reschedule',
+            canActivate: [roleGuard(Roles.Admin, Roles.Receptionist)],
+            loadComponent: () => import('./features/appointments/book-appointment').then(m => m.BookAppointment),
+          },
+        ],
+      },
+      {
         path: 'staff',
         canActivate: [roleGuard(Roles.Admin)],
         children: [
