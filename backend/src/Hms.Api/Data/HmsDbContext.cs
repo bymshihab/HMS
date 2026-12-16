@@ -20,6 +20,7 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
     public DbSet<Staff> Staff => Set<Staff>();
     public DbSet<Doctor> Doctors => Set<Doctor>();
     public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<Patient> Patients => Set<Patient>();
 
     // Read by the query filters; EF re-evaluates it per context instance.
@@ -93,6 +94,34 @@ public class HmsDbContext(DbContextOptions<HmsDbContext> options, ICurrentUser c
             e.Property(x => x.EndTime).HasColumnType("time(0)");
             e.HasOne<Doctor>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
+        });
+
+        b.Entity<Appointment>(e =>
+        {
+            e.ToTable("Appointment", "opd", t =>
+            {
+                t.HasCheckConstraint("CK_Appointment_Time", "[EndAt] > [StartAt]");
+                t.HasCheckConstraint("CK_Appointment_Status",
+                    "[Status] IN ('Booked','CheckedIn','InConsultation','Completed','Cancelled','NoShow')");
+            });
+            e.Property(x => x.StartAt).HasColumnType("datetime2(0)");
+            e.Property(x => x.EndAt).HasColumnType("datetime2(0)");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(15).IsUnicode(false);
+            e.Property(x => x.Reason).HasMaxLength(300);
+            e.Property(x => x.CancelReason).HasMaxLength(300);
+            e.Property(x => x.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Doctor>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
+            // Core rule: a doctor cannot have two live appointments at the same start time.
+            // Filtered indexes do not allow NOT IN, so the live statuses are listed.
+            e.HasIndex(x => new { x.DoctorId, x.StartAt }).IsUnique()
+                .HasFilter("[Status] IN ('Booked','CheckedIn','InConsultation','Completed')")
+                .HasDatabaseName("UX_Appointment_DoctorSlot");
+            e.HasIndex(x => new { x.BranchId, x.DoctorId, x.StartAt });
+            e.HasIndex(x => new { x.PatientId, x.StartAt }).IsDescending(false, true);
             e.HasQueryFilter(x => VisibleBranchIds.Contains(x.BranchId));
         });
 

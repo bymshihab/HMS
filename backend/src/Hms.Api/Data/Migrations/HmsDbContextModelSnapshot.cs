@@ -425,6 +425,83 @@ namespace Hms.Api.Data.Migrations
                     b.ToTable("UserBranch", "core");
                 });
 
+            modelBuilder.Entity("Hms.Api.Opd.Appointment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("DoctorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EndAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<long>("PatientId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("StartAt")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DoctorId", "StartAt")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Appointment_DoctorSlot")
+                        .HasFilter("[Status] IN ('Booked','CheckedIn','InConsultation','Completed')");
+
+                    b.HasIndex("PatientId", "StartAt")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("BranchId", "DoctorId", "StartAt");
+
+                    b.ToTable("Appointment", "opd", t =>
+                        {
+                            t.HasCheckConstraint("CK_Appointment_Status", "[Status] IN ('Booked','CheckedIn','InConsultation','Completed','Cancelled','NoShow')");
+
+                            t.HasCheckConstraint("CK_Appointment_Time", "[EndAt] > [StartAt]");
+                        });
+                });
+
             modelBuilder.Entity("Hms.Api.Opd.DoctorSchedule", b =>
                 {
                     b.Property<int>("Id")
@@ -741,6 +818,27 @@ namespace Hms.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hms.Api.Opd.Appointment", b =>
+                {
+                    b.HasOne("Hms.Api.Core.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Core.Doctor", null)
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hms.Api.Patients.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

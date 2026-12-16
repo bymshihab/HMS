@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Hms.Api.Common;
 using Hms.Api.Core;
 using Hms.Api.Data;
+using Hms.Api.Opd;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -14,9 +15,12 @@ var config = builder.Configuration;
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<CurrentDoctor>();
 builder.Services.AddDbContext<HmsDbContext>(o =>
     o.UseSqlServer(config.GetConnectionString("Default")
         ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.")));

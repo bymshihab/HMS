@@ -2,7 +2,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Hms.Api.Common;
 using Hms.Api.Core;
+using Hms.Api.Opd;
+using Hms.Api.Patients;
 using Hms.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -75,6 +78,41 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         var auth = (await response.Content.ReadFromJsonAsync<AuthResponse>(Json))!;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
         return client;
+    }
+
+    /// <summary>The first Monday at least two days from now, so Monday slots are always in the future.</summary>
+    public static DateOnly NextMonday()
+    {
+        var d = DateOnly.FromDateTime(DateTime.Now).AddDays(2);
+        while (d.DayOfWeek != DayOfWeek.Monday) d = d.AddDays(1);
+        return d;
+    }
+
+    /// <summary>A new doctor with a login, working Mondays 09:00-12:00 in 20-minute slots (nine slots).</summary>
+    public async Task<(int DoctorId, string Email)> CreateDoctorAsync()
+    {
+        var admin = await LoginAdminAsync();
+        var id = Guid.NewGuid().ToString("N")[..10];
+        var email = $"doc{id}@hms.test";
+        var response = await admin.PostAsJsonAsync("/api/staff", new CreateStaffRequest(
+            new StaffInput("EMP" + id, "Dr " + id, StaffType.Doctor, null, null, null, new DoctorInput("General", "LIC" + id, 20)),
+            new LoginInput(email, Password)), Json);
+        response.EnsureSuccessStatusCode();
+        var doctorId = (await response.Content.ReadFromJsonAsync<StaffDto>(Json))!.Doctor!.Id;
+        (await admin.PutAsJsonAsync($"/api/doctors/{doctorId}/schedule",
+            new SetScheduleRequest([new(DayOfWeek.Monday, new(9, 0), new(12, 0), 20)]), Json)).EnsureSuccessStatusCode();
+        return (doctorId, email);
+    }
+
+    public async Task<long> RegisterPatientAsync()
+    {
+        var receptionist = await LoginAsync(await CreateUserAsync(Roles.Receptionist, await MainBranchIdAsync()));
+        var id = Guid.NewGuid().ToString("N")[..10];
+        var response = await receptionist.PostAsJsonAsync("/api/patients", new RegisterPatientRequest(new PatientInput(
+            "First" + id, "Last" + id, new DateOnly(1980, 1, 1), Gender.M, "01" + Random.Shared.NextInt64(100000000, 999999999),
+            null, null, null, null, null, null)), Json);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<PatientDetail>(Json))!.Id;
     }
 
     public Task<HttpClient> LoginAdminAsync() => LoginAsync("admin@hms.local", "Admin#12345");
